@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>IBAN Validator for Bitrix24 — ПРОВЕРЕННАЯ ВЕРСИЯ</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            padding: 20px;
+            background: #f9f9f9;
+            margin: 0;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            border: 1px solid #eee;
+        }
+        
+        .status-panel {
+            background: #f0f7ff;
+            border-left: 4px solid #2fc6f6;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        
+        .test-result {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            margin: 15px 0;
+            border: 1px solid #ddd;
+        }
+        
+        .success { color: #006644; background: #e3fcef; padding: 8px 12px; border-radius: 6px; }
+        .error { color: #bf2600; background: #ffebe6; padding: 8px 12px; border-radius: 6px; }
+        .warning { color: #974b00; background: #fff0d9; padding: 8px 12px; border-radius: 6px; }
+        .info { color: #0052cc; background: #e6f0ff; padding: 8px 12px; border-radius: 6px; }
+        
+        .iban-field-info {
+            background: #f5f5f5;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px dashed #999;
+            word-break: break-all;
+        }
+        
+        .test-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            background: #1e6f5c;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            background: #289672;
+        }
+        
+        .btn-test {
+            background: #6c47ff;
+        }
+        
+        hr {
+            border: none;
+            border-top: 1px solid #e0e0e0;
+            margin: 20px 0;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 8px;
+        }
+        
+        .badge-success {
+            background: #e3fcef;
+            color: #006644;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- ========== ПАНЕЛЬ СТАТУСА ЗАГРУЗКИ ========== -->
+        <div class="status-panel" id="loading-status">
+            🔄 Загружаем IBAN валидатор Битрикс24...
+        </div>
+        
+        <!-- ========== ОСНОВНАЯ КАРТОЧКА ВИДЖЕТА ========== -->
+        <div class="card">
+            <h2 style="margin-top:0; display: flex; align-items: center;">
+                🏦 IBAN Проверка
+                <span class="badge" id="sdk-badge" style="background:#ddd; color:#333;">⏳ SDK: загрузка...</span>
+            </h2>
+            
+            <!-- Результат проверки IBAN (будет обновляться) -->
+            <div id="iban-status" class="test-result" style="background:#f9f9f9;">
+                ⏳ Ожидание данных из карточки лида...
+            </div>
+            
+            <!-- Информация о найденном поле IBAN -->
+            <div id="field-info" class="iban-field-info" style="display:none;">
+                📋 Найдено поле IBAN: <span id="field-code"></span><br>
+                📎 Текущее значение: <span id="field-value" style="font-weight:bold;"></span>
+            </div>
+            
+            <!-- Дополнительная диагностика -->
+            <div id="debug-info" style="font-size:13px; color:#666; margin-top:15px;">
+            </div>
+            
+            <hr>
+            
+            <!-- ========== ТЕСТОВЫЙ РЕЖИМ ========== -->
+            <div style="background:#fafafa; padding:15px; border-radius:8px;">
+                <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                    <span style="background:#ffc107; color:#000; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:bold;">🧪 ТЕСТОВЫЙ РЕЖИМ</span>
+                    <span style="font-size:13px;">Проверьте работу валидатора:</span>
+                </div>
+                
+                <div class="test-buttons">
+                    <button class="btn btn-test" onclick="testIban('DE89370400440532013000')">🧪 Тест: DE (правильный)</button>
+                    <button class="btn btn-test" onclick="testIban('DE89370400440532013001')">❌ Тест: DE (неправильный)</button>
+                    <button class="btn btn-test" onclick="testIban('FR1420041010050500013M02606')">🧪 Тест: FR (правильный)</button>
+                    <button class="btn btn-test" onclick="testIban('GB33BUKB20201555555555')">🧪 Тест: GB (правильный)</button>
+                    <button class="btn btn-test" onclick="testIban('IT60X0542811101000000123456')">🧪 Тест: IT (правильный)</button>
+                </div>
+                
+                <div style="margin-top:15px; font-size:13px;" id="test-result">
+                    👆 Нажмите на кнопку, чтобы проверить IBAN вручную
+                </div>
+            </div>
+        </div>
+        
+        <!-- ========== ПРОВЕРКА ПОДКЛЮЧЕНИЯ ========== -->
+        <div class="card" style="background:#fff9e6;">
+            <h3 style="margin-top:0;">🔍 ДИАГНОСТИКА ВИДЖЕТА</h3>
+            <div id="diagnostics">
+                <div>✅ 1. HTML файл загрузился — <span style="color:green;">✔ ОК</span></div>
+                <div id="diag-bx24">⏳ 2. BX24.init() — ожидание...</div>
+                <div id="diag-sdk">⏳ 3. Загрузка formatterIban — ожидание...</div>
+                <div id="diag-placement">⏳ 4. Получение ID лида — ожидание...</div>
+                <div id="diag-field">⏳ 5. Чтение поля IBAN — ожидание...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Подключаем SDK Битрикс24 -->
+    <script src="//api.bitrix24.com/api/v1/"></script>
+    
+    <script>
+        // ========== ВАШ КОД ПОЛЯ IBAN ==========
+        // ⚠️ ВНИМАНИЕ! Здесь используется ваш ID поля!
+        const IBAN_FIELD_CODE = 'UF_CRM_1731259144';
+        // ========================================
+
+        // Глобальная функция для тестирования
+        window.testIban = async function(iban) {
+            const testDiv = document.getElementById('test-result');
+            try {
+                const { formatterIban } = await BX24.require('formatter');
+                const isValid = formatterIban.isValid(iban);
+                const formatted = formatterIban.printFormat(iban, ' ');
+                
+                let message = '';
+                if (isValid) {
+                    message = `✅ IBAN ${iban} — КОРРЕКТЕН\n   Форматированный: ${formatted}`;
+                } else {
+                    message = `❌ IBAN ${iban} — ОШИБКА (неправильная контрольная сумма или длина)`;
+                }
+                
+                testDiv.innerHTML = `<div style="background:#fff; padding:12px; border-radius:6px; white-space:pre-wrap;">${message}</div>`;
+            } catch (e) {
+                testDiv.innerHTML = `<div class="error">❌ Ошибка загрузки валидатора: ${e.message}</div>`;
+            }
+        };
+
+        // ОСНОВНАЯ ЛОГИКА ПРИ ЗАГРУЗКЕ
+        BX24.init(async function() {
+            // Обновляем диагностику
+            document.getElementById('diag-bx24').innerHTML = '✅ 2. BX24.init() — ВЫПОЛНЕН';
+            document.getElementById('loading-status').innerHTML = '✅ Виджет загружен, инициализация...';
+            
+            try {
+                // Загружаем IBAN валидатор
+                document.getElementById('diag-sdk').innerHTML = '⏳ 3. Загрузка formatterIban...';
+                const { formatterIban } = await BX24.require('formatter');
+                document.getElementById('diag-sdk').innerHTML = '✅ 3. formatterIban — ЗАГРУЖЕН';
+                document.getElementById('sdk-badge').innerHTML = '✅ SDK: готов';
+                document.getElementById('sdk-badge').className = 'badge badge-success';
+                
+                // Получаем информацию о текущем месте размещения
+                document.getElementById('diag-placement').innerHTML = '⏳ 4. Получение ID лида...';
+                BX24.placement.call('get', {}, function(result) {
+                    if (result && result.data) {
+                        const entityId = result.data.ENTITY_ID;
+                        const entityType = result.data.ENTITY_TYPE;
+                        
+                        document.getElementById('diag-placement').innerHTML = `✅ 4. Получен ID: ${entityId || 'не указан'}, тип: ${entityType || 'лид'}`;
+                        
+                        if (entityId) {
+                            // Получаем данные лида
+                            BX24.callMethod('crm.lead.get', { id: entityId }, function(res) {
+                                if (res && res.result) {
+                                    // ИСПОЛЬЗУЕМ ВАШ КОД ПОЛЯ!
+                                    const ibanValue = res.result[IBAN_FIELD_CODE] || '';
+                                    
+                                    // Показываем информацию о поле
+                                    document.getElementById('field-info').style.display = 'block';
+                                    document.getElementById('field-code').textContent = IBAN_FIELD_CODE;
+                                    document.getElementById('field-value').textContent = ibanValue || '(пусто)';
+                                    
+                                    document.getElementById('diag-field').innerHTML = `✅ 5. Поле ${IBAN_FIELD_CODE}: ${ibanValue ? 'найдено' : 'пусто'}`;
+                                    
+                                    // Проверяем IBAN если он есть
+                                    if (ibanValue) {
+                                        try {
+                                            const isValid = formatterIban.isValid(ibanValue);
+                                            const formatted = formatterIban.printFormat(ibanValue, ' ');
+                                            
+                                            let statusHtml = '';
+                                            if (isValid) {
+                                                statusHtml = `<div class="success">✅ IBAN КОРРЕКТЕН</div>
+                                                             <div style="margin-top:10px;">🔢 Формат: ${formatted}</div>
+                                                             <div style="margin-top:5px; font-size:12px;">✓ Контрольная сумма MOD97: пройдена<br>✓ Длина: соответствует стране</div>`;
+                                            } else {
+                                                statusHtml = `<div class="error">❌ IBAN НЕКОРРЕКТЕН</div>
+                                                             <div style="margin-top:10px;">🔢 Текущее значение: ${ibanValue}</div>
+                                                             <div style="margin-top:5px; font-size:12px;">✗ Проверьте правильность ввода</div>`;
+                                            }
+                                            document.getElementById('iban-status').innerHTML = statusHtml;
+                                        } catch (e) {
+                                            document.getElementById('iban-status').innerHTML = `<div class="error">❌ Ошибка проверки: ${e.message}</div>`;
+                                        }
+                                    } else {
+                                        document.getElementById('iban-status').innerHTML = '<div class="warning">⚠️ Поле IBAN не заполнено</div>';
+                                    }
+                                } else {
+                                    document.getElementById('diag-field').innerHTML = '❌ 5. Не удалось получить данные лида';
+                                }
+                            });
+                        }
+                    } else {
+                        document.getElementById('diag-placement').innerHTML = '❌ 4. Не удалось получить ID лида (возможно, виджет не в карточке)';
+                    }
+                });
+                
+            } catch (e) {
+                document.getElementById('diag-sdk').innerHTML = `❌ 3. Ошибка загрузки formatterIban: ${e.message}`;
+                document.getElementById('sdk-badge').innerHTML = '❌ SDK: ошибка';
+                document.getElementById('loading-status').innerHTML = '❌ Ошибка загрузки валидатора';
+            }
+        });
+        
+        // Таймаут для диагностики
+        setTimeout(function() {
+            if (document.getElementById('diag-bx24').innerHTML.includes('⏳')) {
+                document.getElementById('diag-bx24').innerHTML = '❌ 2. BX24.init() — НЕ ВЫПОЛНЕН (виджет вне Битрикс24?)';
+                document.getElementById('loading-status').innerHTML = '❌ Ошибка: виджет запущен не внутри Битрикс24';
+            }
+        }, 3000);
+    </script>
+</body>
+</html>
